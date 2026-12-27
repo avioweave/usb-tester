@@ -54,8 +54,13 @@ export function setupUsb({ usb, log, mock, os }) {
     const endpointsOf = (i) => {
       if (i.alternate?.endpoints?.length) return i.alternate.endpoints;
       const setting = i.alternate?.alternateSetting ?? 0;
-      const same = i.alternates.find((a) => a.alternateSetting === setting && a.endpoints.length);
-      return (same || i.alternates.find((a) => a.endpoints.length) || { endpoints: [] }).endpoints;
+      const same = (i.alternates || []).find((a) => a.alternateSetting === setting && a.endpoints?.length);
+      if (same) return same.endpoints;
+      // Last resort: the same interface in the device's full descriptor list (what "Describe only" prints).
+      const fromDescriptor = interfacesOf(d).find((x) => x.interfaceNumber === i.interfaceNumber
+        && (!cfg || x.configurationValue === cfg.configurationValue) && x.alt.alternateSetting === setting && x.alt.endpoints?.length)
+        || interfacesOf(d).find((x) => x.interfaceNumber === i.interfaceNumber && x.alt.endpoints?.length);
+      return fromDescriptor ? fromDescriptor.alt.endpoints : [];
     };
     const eps = claimed.flatMap((i) => endpointsOf(i).map((e) => ({ ...e, intf: i.interfaceNumber })));
     const ins = eps.filter((e) => e.direction === 'in' && e.type !== 'isochronous');
@@ -82,6 +87,12 @@ export function setupUsb({ usb, log, mock, os }) {
     const box = $('#usbExplain');
     box.hidden = r.ok;
     if (!r.ok) box.innerHTML = `<b>${esc(r.name)}</b>: ${esc(r.explain || r.text)}`;
+    if (r.ok) {
+      // Note what the browser reports for the claimed interface, so a report shows why endpoint lists look as they do.
+      const n = Number($('#usbIntf').value);
+      const i = t.device?.configuration?.interfaces.find((x) => x.interfaceNumber === n);
+      if (i) log.add('usb', `claimed interface ${n}: browser reports current alternate ${i.alternate ? `${i.alternate.alternateSetting} with ${i.alternate.endpoints?.length ?? 0} endpoint(s)` : 'none'}; alternates: ${(i.alternates || []).map((a) => `${a.alternateSetting} (${a.endpoints?.length ?? 0} endpoints)`).join(', ') || 'none'}`);
+    }
     refresh();
   }));
   $('#usbSelectAlt').addEventListener('click', g(() => t.selectAlternate(Number($('#usbIntf').value), Number($('#usbAlt').value))));

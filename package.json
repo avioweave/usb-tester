@@ -1,6 +1,6 @@
 {
   "name": "@lewismoten/avioweave-usb-tester",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "AvioWeave USB Tester. Part of the AvioWeave family of browser-based flight simulator peripherals.",
   "type": "module",
   "main": "src/index.js",

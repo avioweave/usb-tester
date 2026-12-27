@@ -25,7 +25,7 @@ Plain JavaScript modules, no dependencies, no build step. The library under `src
 other AvioWeave projects can reuse the descriptor decoding, the careful one-request-at-a-time device access and the
 mocks.
 
-> Status: 0.1.2. The WebUSB endpoint lists now fall back to the device's own descriptor when the browser reports a claimed interface with no endpoints (seen on Chrome for macOS). With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
+> Status: 0.1.3. The WebUSB endpoint lists fall back to the device's own descriptor (what *Describe only* prints) when the browser reports a claimed interface with no endpoints (seen on Chrome for macOS), and the log notes what the browser reported at claim time. With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
 > **WebHID tab used on one real device** (macOS + Chrome): a USB lever box, "FlightSimStuff Controller"
 > (`04d8:e7e5`), was found, its description read, and every control mapped from the raw reports. **WebUSB
 > "Describe only" read a real vendor-specific knob box** (Knobster, `16d0:0e8a`) on macOS + Chrome (see Tested
