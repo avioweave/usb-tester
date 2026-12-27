@@ -49,7 +49,15 @@ export function setupUsb({ usb, log, mock, os }) {
     fillSelect($('#usbConfig'), d.configurations.map((c) => [c.configurationValue, `${c.configurationValue}${c.configurationName ? ' ' + c.configurationName : ''}`]));
     const intfs = interfacesOf(d).filter((i) => i.alt.alternateSetting === 0 && (!cfg || i.configurationValue === cfg.configurationValue));
     fillSelect($('#usbIntf'), intfs.map((i) => [i.interfaceNumber, `${i.interfaceNumber} (class ${hex2(i.alt.interfaceClass)})`]));
-    const eps = claimed.flatMap((i) => (i.alternate || i.alternates[0]).endpoints.map((e) => ({ ...e, intf: i.interfaceNumber })));
+    // Some browsers (seen: Chrome on macOS) report a claimed interface's current `alternate` with an empty endpoint
+    // list. Fall back to the same alternate setting in `alternates` (the descriptor copy), then to setting 0.
+    const endpointsOf = (i) => {
+      if (i.alternate?.endpoints?.length) return i.alternate.endpoints;
+      const setting = i.alternate?.alternateSetting ?? 0;
+      const same = i.alternates.find((a) => a.alternateSetting === setting && a.endpoints.length);
+      return (same || i.alternates.find((a) => a.endpoints.length) || { endpoints: [] }).endpoints;
+    };
+    const eps = claimed.flatMap((i) => endpointsOf(i).map((e) => ({ ...e, intf: i.interfaceNumber })));
     const ins = eps.filter((e) => e.direction === 'in' && e.type !== 'isochronous');
     const outs = eps.filter((e) => e.direction === 'out' && e.type !== 'isochronous');
     fillSelect($('#usbInEp'), ins.length ? ins.map((e) => [e.endpointNumber, `${e.endpointNumber} IN ${e.type} (${e.packetSize} bytes)`]) : [['', claimed.length ? '(no IN endpoints)' : '(claim an interface first)']]);

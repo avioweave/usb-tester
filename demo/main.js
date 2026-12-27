@@ -14,10 +14,11 @@ const useMock = params.get('mock') === '1';
 const log = new SessionLog();
 const caps = capabilities(navigator, window.isSecureContext);
 
-// pretend devices (?mock=1); &hang=1 makes the pretend panel never answer feature requests
+// pretend devices (?mock=1); &hang=1 makes the pretend panel never answer feature requests;
+// &alt=empty makes a claimed USB interface report its current alternate with no endpoints (seen on macOS Chrome)
 const mocks = useMock ? {
   hid: createMockHid({ hangFeature: params.get('hang') === '1' }),
-  usb: createMockUsb({ claimFails: params.get('claim') === 'fail' }),
+  usb: createMockUsb({ claimFails: params.get('claim') === 'fail', emptyAlternate: params.get('alt') === 'empty' }),
   gamepads: createMockGamepads(),
   serial: createMockSerial(),
 } : null;

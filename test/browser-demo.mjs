@@ -223,6 +223,18 @@ check('Copy report reached the clipboard', clip === copied);
 const [download] = await Promise.all([page.waitForEvent('download'), page.click('#downloadLog')]);
 check('Download log saves a .txt', /^usb-tester-log-.*\.txt$/.test(download.suggestedFilename()));
 
+// ---- claimed interface whose current alternate lists no endpoints (seen on Chrome for macOS)
+await page.goto(base + '?mock=1&alt=empty#usb');
+await page.waitForFunction(() => window.demo);
+await page.click('#usbPick'); await wait();
+await page.click('#usbOpen');
+await page.waitForFunction(() => !document.querySelector('#usbClaim').disabled);
+await page.click('#usbSelectConfig'); await wait();
+await page.click('#usbClaim');
+await page.waitForFunction(() => /interface 0 claimed/.test(document.querySelector('#usbDevice').textContent));
+check('empty current alternate: IN list falls back to the descriptor', /3 IN bulk \(64 bytes\)/.test(await page.$eval('#usbInEp', (s) => s.textContent)));
+check('empty current alternate: OUT list falls back too', /4 OUT bulk/.test(await page.$eval('#usbOutEp', (s) => s.textContent)));
+
 // ---- 9. without pretend devices, and phone width
 await page.goto(base);
 await page.waitForFunction(() => window.demo);

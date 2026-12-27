@@ -178,6 +178,8 @@ function makeUsbDevice(spec) {
       if (i.alternates[0].interfaceClass === 0x03) throw dom('SecurityError', 'The requested interface implements a protected class.');
       if (spec.claimFails) throw dom('NetworkError', 'Unable to claim interface.');
       i.claimed = true;
+      // emptyAlternate: report the current alternate with no endpoints, as Chrome on macOS was seen to do.
+      i.alternate = spec.emptyAlternate ? { ...i.alternates[0], endpoints: [] } : i.alternates[0];
     },
     async releaseInterface(n) { const i = intf(n); if (!i?.claimed) throw dom('InvalidStateError', 'The interface is not claimed.'); abortAll('The transfer was cancelled.'); i.claimed = false; },
     async selectAlternateInterface(n, alt) { const i = intf(n); if (!i?.claimed) throw dom('InvalidStateError', 'The interface is not claimed.'); if (!i.alternates.some((a) => a.alternateSetting === alt)) throw dom('NotFoundError', 'The alternate setting provided is not supported by the device.'); },
@@ -230,7 +232,7 @@ function makeUsbDevice(spec) {
   };
 }
 
-/** Two pretend USB devices behind a pretend navigator.usb. opts: { claimFails, packetMs } */
+/** Two pretend USB devices behind a pretend navigator.usb. opts: { claimFails, packetMs, emptyAlternate } */
 export function createMockUsb(opts = {}) {
   const devices = [
     makeUsbDevice({ vendorId: 0x1209, productId: 0x0001, productName: 'Vendor bulk device (mock)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0001', deviceClass: 0xff, configurations: [structuredClone(VENDOR_CONFIG)], ...opts }),
