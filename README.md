@@ -1,5 +1,7 @@
 # AvioWeave USB Tester
 
+![AvioWeave USB Tester: From browser to cockpit](docs/social-preview-640.jpg)
+
 AvioWeave USB Tester. Part of the AvioWeave family of browser-based flight simulator peripherals. AvioWeave is a
 collection of open-source libraries that connects physical flight simulator hardware to web browsers, enabling
 cross-platform cockpit integration without manufacturer-specific desktop software.
