@@ -137,7 +137,7 @@ messages are not published anywhere we can use (see White room), so they are not
 4. Click **Copy report** and paste it back. That settles what the browser sees and whether the interface can be
    claimed on this computer. Talking to it for real needs the start-up message from the maker.
 
-### A HID lever controller (BU0836-style joystick board)
+### A USB lever box (a plain HID game controller)
 
 1. **Gamepad tab**: move a lever. The controller appears with its id string and live bars. Use **Record moves** for
    each lever and the hat switch to note which axis is which.
@@ -268,7 +268,6 @@ Files: `src/hex.js` (typing and showing bytes), `hid-usages.js` (names from the 
 | Device | System | Status |
 | --- | --- | --- |
 | Vendor-specific knob box (Sim Innovations Knobster, `16d0:0e8a`) | macOS + Chrome | **Not yet tested on real hardware.** |
-| HID lever controller (BU0836-style board) | macOS + Chrome | **Not yet tested on real hardware.** |
 | USB lever box, "FlightSimStuff Controller" (`04d8:e7e5`) | macOS + Chrome, WebHID tab | **Works.** Found in the WebHID chooser; its description read as buttons plus five 16-bit axes (0..1023); its raw reports, about one per millisecond, were used to map every control. |
 | WebUSB, Gamepad and Web Serial tabs | any | **Not yet tested on real hardware.** |
 | Pretend devices (`?mock=1`) | Chromium (Playwright), Node | Unit tests and browser test pass |
