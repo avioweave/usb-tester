@@ -52,6 +52,14 @@ check('first report lists every field', /X = 2048/.test(await text('#hidLog')) &
 await page.click('.mockHat[data-dir="4"]');
 await page.waitForFunction(() => /Hat switch = down/.test(document.querySelector('#hidLog li:first-child').textContent));
 check('later reports list only changed fields', /Hat switch = down \(4\)$/.test(await text('#hidLog li:first-child')), await text('#hidLog li:first-child'));
+// a chatty device repeating the same report: logged only when "Only list changed fields" is off
+const rowsBefore = (await page.$$('#hidLog li')).length;
+await page.evaluate(() => { const j = window.demo.mocks.hid.devices[0]; for (let i = 0; i < 5; i++) j.send(); }); await wait();
+check('repeated identical reports are not logged with "only changed" on', (await page.$$('#hidLog li')).length === rowsBefore, `${(await page.$$('#hidLog li')).length} vs ${rowsBefore}`);
+await page.uncheck('#hidOnlyChanges');
+await page.evaluate(() => window.demo.mocks.hid.devices[0].send()); await wait();
+check('repeated report is logged with "only changed" off', (await page.$$('#hidLog li')).length === rowsBefore + 1);
+await page.check('#hidOnlyChanges');
 const btn = await page.$('#mockHidBtn');
 const bb = await btn.boundingBox();
 await page.mouse.move(bb.x + 5, bb.y + 5); await page.mouse.down(); await wait();

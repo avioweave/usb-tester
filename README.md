@@ -23,7 +23,7 @@ Plain JavaScript modules, no dependencies, no build step. The library under `src
 other AvioWeave projects can reuse the descriptor decoding, the careful one-request-at-a-time device access and the
 mocks.
 
-> Status: 0.1.0, new. Tested with the pretend devices (unit tests and a browser test of every tab).
+> Status: 0.1.1. With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
 > **Not yet tested on real hardware.** The first real devices it is meant for are a vendor-specific knob box and a
 > HID lever controller; see [Probing your first devices](#probing-your-first-devices).
 

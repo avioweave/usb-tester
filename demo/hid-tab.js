@@ -95,7 +95,9 @@ export function setupHid({ hid, log, mock }) {
     const rows = x.decoded.map((d) => `<tr class="${x.changedFields.includes(d.field.name) ? 'changed' : ''}"><td>${esc(d.field.name)}</td><td class="muted">${esc(bitRange(d.field.offset, d.field.size * (d.field.count || 1)))}</td><td>${esc(d.text.replace(/^.*? = /, ''))}</td></tr>`);
     $('#hidFields').innerHTML = `<thead><tr><th>Field</th><th>Where</th><th>Value</th></tr></thead><tbody>${rows.join('') || `<tr><td class="muted">${x.known ? 'Only padding in this report.' : `Report id ${x.reportId} is not in the descriptor.`}</td></tr>`}</tbody>`;
     if ($('#hidPause').checked) return;
-    const list = $('#hidOnlyChanges').checked ? x.decoded.filter((d) => x.changedFields.includes(d.field.name)) : x.decoded;
+    const onlyChanges = $('#hidOnlyChanges').checked;
+    if (onlyChanges && !x.changedFields.length) return;                 // a repeat of the last report: nothing new to log
+    const list = onlyChanges ? x.decoded.filter((d) => x.changedFields.includes(d.field.name)) : x.decoded;
     prepend($('#hidLog'), `<span class="muted">${time(x.time)}</span> id ${x.reportId} &nbsp;${hexHtml(x.bytes, changedByteIdx)} &nbsp;<span class="decoded">${esc(list.map((d) => d.text).join('; '))}</span>`);
   });
   t.addEventListener('select', showDevice);
