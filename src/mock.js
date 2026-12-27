@@ -145,6 +145,17 @@ const VENDOR_CONFIG = { configurationValue: 1, configurationName: '', interfaces
   endpoints: [{ endpointNumber: 3, direction: 'in', type: 'bulk', packetSize: 64 }, { endpointNumber: 4, direction: 'out', type: 'bulk', packetSize: 64 }],
 }] }] };
 
+/** Make endpoints behave like the browser's USBEndpoint: fields are prototype getters, not own properties, so
+ * `{ ...endpoint }` copies nothing (a real Chrome bug source the plain objects above would hide). */
+const ENDPOINT_PROTO = Object.create(Object.prototype, Object.fromEntries(['endpointNumber', 'direction', 'type', 'packetSize']
+  .map((k) => [k, { get() { return this._f[k]; }, enumerable: false }])));
+function browserLike(config) {
+  for (const intf of config.interfaces) for (const alt of intf.alternates) {
+    alt.endpoints = alt.endpoints.map((e) => Object.create(ENDPOINT_PROTO, { _f: { value: { ...e }, enumerable: false } }));
+  }
+  return config;
+}
+
 const HID_CONFIG = { configurationValue: 1, configurationName: '', interfaces: [{ interfaceNumber: 0, claimed: false, alternates: [{
   alternateSetting: 0, interfaceClass: 0x03, interfaceSubclass: 0x00, interfaceProtocol: 0x00, interfaceName: '',
   endpoints: [{ endpointNumber: 1, direction: 'in', type: 'interrupt', packetSize: 8 }],
@@ -235,7 +246,7 @@ function makeUsbDevice(spec) {
 /** Two pretend USB devices behind a pretend navigator.usb. opts: { claimFails, packetMs, emptyAlternate } */
 export function createMockUsb(opts = {}) {
   const devices = [
-    makeUsbDevice({ vendorId: 0x1209, productId: 0x0001, productName: 'Vendor bulk device (mock)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0001', deviceClass: 0xff, configurations: [structuredClone(VENDOR_CONFIG)], ...opts }),
+    makeUsbDevice({ vendorId: 0x1209, productId: 0x0001, productName: 'Vendor bulk device (mock)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0001', deviceClass: 0xff, configurations: [browserLike(structuredClone(VENDOR_CONFIG))], ...opts }),
     makeUsbDevice({ vendorId: 0x1209, productId: 0x0002, productName: 'Lever controller (mock, HID interface)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0002', deviceClass: 0x00, configurations: [structuredClone(HID_CONFIG)], ...opts }),
   ];
   const usb = new EventTarget();

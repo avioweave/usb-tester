@@ -62,7 +62,10 @@ export function setupUsb({ usb, log, mock, os }) {
         || interfacesOf(d).find((x) => x.interfaceNumber === i.interfaceNumber && x.alt.endpoints?.length);
       return fromDescriptor ? fromDescriptor.alt.endpoints : [];
     };
-    const eps = claimed.flatMap((i) => endpointsOf(i).map((e) => ({ ...e, intf: i.interfaceNumber })));
+    // Copy fields by name: real USBEndpoint objects keep them as prototype getters, so `{ ...e }` would copy nothing.
+    const eps = claimed.flatMap((i) => endpointsOf(i).map((e) => ({
+      endpointNumber: e.endpointNumber, direction: e.direction, type: e.type, packetSize: e.packetSize, intf: i.interfaceNumber,
+    })));
     const ins = eps.filter((e) => e.direction === 'in' && e.type !== 'isochronous');
     const outs = eps.filter((e) => e.direction === 'out' && e.type !== 'isochronous');
     fillSelect($('#usbInEp'), ins.length ? ins.map((e) => [e.endpointNumber, `${e.endpointNumber} IN ${e.type} (${e.packetSize} bytes)`]) : [['', claimed.length ? '(no IN endpoints)' : '(claim an interface first)']]);
