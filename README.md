@@ -26,8 +26,10 @@ other AvioWeave projects can reuse the descriptor decoding, the careful one-requ
 mocks.
 
 > Status: 0.1.1. With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
-> **Not yet tested on real hardware.** The first real devices it is meant for are a vendor-specific knob box and a
-> HID lever controller; see [Probing your first devices](#probing-your-first-devices).
+> **WebHID tab used on one real device** (macOS + Chrome): a USB lever box, "FlightSimStuff Controller"
+> (`04d8:e7e5`), was found, its description read, and every control mapped from the raw reports (see Tested
+> hardware). The WebUSB, Gamepad and Web Serial tabs are not yet tested on real hardware. See
+> [Probing your first devices](#probing-your-first-devices).
 
 ## About the name
 
@@ -267,6 +269,8 @@ Files: `src/hex.js` (typing and showing bytes), `hid-usages.js` (names from the 
 | --- | --- | --- |
 | Vendor-specific knob box (Sim Innovations Knobster, `16d0:0e8a`) | macOS + Chrome | **Not yet tested on real hardware.** |
 | HID lever controller (BU0836-style board) | macOS + Chrome | **Not yet tested on real hardware.** |
+| USB lever box, "FlightSimStuff Controller" (`04d8:e7e5`) | macOS + Chrome, WebHID tab | **Works.** Found in the WebHID chooser; its description read as buttons plus five 16-bit axes (0..1023); its raw reports, about one per millisecond, were used to map every control. |
+| WebUSB, Gamepad and Web Serial tabs | any | **Not yet tested on real hardware.** |
 | Pretend devices (`?mock=1`) | Chromium (Playwright), Node | Unit tests and browser test pass |
 
 ## White room and sources
