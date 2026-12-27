@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AvioWeave USB Tester demo</title>
+<meta name="description" content="Poke at any USB device from Chrome: WebHID, WebUSB, Gamepad API and Web Serial, with plain-language descriptors, live logs and a copyable report.">
+<link rel="stylesheet" href="demo/style.css">
+</head>
+<body>
+<header>
+  <h1>AvioWeave USB Tester <small>demo</small></h1>
+  <p>Plug in a USB device, pick the tab that fits it, and see what it says about itself and what it sends. Nothing is
+     sent to a device unless you click a button that says so. <b>Copy report</b> (at the bottom) bundles everything
+     for pasting into a chat. <span id="mockLink">No hardware? <a href="?mock=1">Try the pretend devices</a>.</span>
+     <a href="https://github.com/lewismoten/avioweave-usb-tester">Source and documentation</a></p>
+  <div id="mockBanner" class="banner" hidden>Pretend devices are on (<code>?mock=1</code>): every chooser hands out
+     made-up devices and nothing touches real hardware. <a href="./">Turn them off</a>.</div>
+  <section id="caps" class="caps" aria-label="What this browser can do"></section>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" id="tab-hid" data-tab="hid" aria-selected="true">WebHID</button>
+  <button role="tab" id="tab-usb" data-tab="usb">WebUSB</button>
+  <button role="tab" id="tab-gamepad" data-tab="gamepad">Gamepad</button>
+  <button role="tab" id="tab-serial" data-tab="serial">Web Serial</button>
+  <button role="tab" id="tab-help" data-tab="help">Which tab?</button>
+</nav>
+
+<main>
+<!-- ======================================================= WebHID -->
+<section class="panel" id="panel-hid" role="tabpanel" aria-labelledby="tab-hid">
+  <p class="lead"><b>WebHID</b> is for game controllers, joysticks, panels with lights and buttons, and anything else that
+    calls itself a "HID" (human interface device). You see the device's own description of its reports, every input
+    report as it arrives, and you can send reports yourself.</p>
+  <div class="row">
+    <span class="label">Pick a device:</span>
+    <button type="button" class="pick primary" data-filter="any" id="hidAny">Any HID device</button>
+    <button type="button" class="pick" data-filter="controllers">Game controllers</button>
+    <button type="button" class="pick" data-filter="joystick">Joysticks</button>
+    <button type="button" class="pick" data-filter="gamepad">Gamepads</button>
+    <button type="button" class="pick" data-filter="simulation">Simulation controls</button>
+    <button type="button" class="pick" data-filter="vendor">Vendor-defined pages</button>
+  </div>
+  <div class="row">
+    <label>Already allowed: <select id="hidAllowed"><option value="">(none yet)</option></select></label>
+    <button type="button" id="hidOpenAllowed">Open</button>
+    <button type="button" id="hidReopen" disabled title="Close and open again. Clears a stuck request on the page's side.">Close and reopen</button>
+    <button type="button" id="hidClose" disabled>Close</button>
+  </div>
+  <div id="hidMock" class="mockbar" hidden></div>
+
+  <div id="hidDevice" class="devicebox">No HID device yet.</div>
+
+  <details open><summary>What the device says about itself (collections and reports)</summary>
+    <pre id="hidTree" class="mono"></pre>
+  </details>
+
+  <h3>Live input</h3>
+  <div class="row">
+    <label><input type="checkbox" id="hidPause"> Pause the log</label>
+    <label><input type="checkbox" id="hidOnlyChanges" checked> Only list changed fields</label>
+    <button type="button" id="hidClearLog">Clear</button>
+    <span id="hidCount" class="muted">0 reports</span>
+  </div>
+  <div class="split">
+    <div>
+      <h4>Fields now</h4>
+      <table class="fields" id="hidFields"><tbody><tr><td class="muted">Fields appear after the first input report.</td></tr></tbody></table>
+    </div>
+    <div>
+      <h4>Last report, bit by bit <small>(changed bits are yellow)</small></h4>
+      <div id="hidBits" class="bits mono"></div>
+      <h4>Report log <small>(newest first; changed bytes are yellow)</small></h4>
+      <ol id="hidLog" class="log mono"></ol>
+    </div>
+  </div>
+
+  <h3>Send and receive <small>(only when you click)</small></h3>
+  <div class="box">
+    <div class="row">
+      <label>Kind <select id="hidSendType">
+        <option value="output">Output report (sendReport)</option>
+        <option value="feature">Feature report (sendFeatureReport)</option>
+      </select></label>
+      <label>Report id <select id="hidSendId"></select></label>
+      <label>Bytes (hex) <input id="hidSendData" class="hex" size="40" placeholder="01 00 ff"></label>
+    </div>
+    <div class="row">
+      <label class="confirm"><input type="checkbox" id="hidConfirm"> I understand this sends data to the device</label>
+      <button type="button" id="hidSend" disabled>Send</button>
+      <span id="hidSendHint" class="muted"></span>
+    </div>
+    <hr>
+    <div class="row">
+      <label>Feature report id <select id="hidRecvId"></select></label>
+      <button type="button" id="hidRecv" disabled>Receive feature report</button>
+    </div>
+    <p class="warn">Warning: asking for a feature report is a request the device must answer. Some devices never answer
+      and then ignore every later request until they are unplugged and plugged back in (seen on a real switch panel on
+      macOS Chrome). Try it last, and replug if later requests time out.</p>
+    <pre id="hidResult" class="mono result"></pre>
+  </div>
+</section>
+
+<!-- ======================================================= WebUSB -->
+<section class="panel" id="panel-usb" role="tabpanel" aria-labelledby="tab-usb" hidden>
+  <p class="lead"><b>WebUSB</b> sees any USB device, including ones that are <i>not</i> HID ("vendor specific"
+    devices with bulk endpoints). Start read-only: <b>Describe only</b> shows what the browser already knows without
+    opening anything. Then go step by step.</p>
+  <div class="row">
+    <button type="button" id="usbPick" class="primary">Pick a USB device</button>
+    <label>Already allowed: <select id="usbAllowed"><option value="">(none yet)</option></select></label>
+    <button type="button" id="usbUseAllowed">Use</button>
+  </div>
+  <div id="usbMock" class="mockbar" hidden></div>
+  <div id="usbDevice" class="devicebox">No USB device yet.</div>
+
+  <h3>1. Describe only (don't open)</h3>
+  <div class="row"><button type="button" id="usbDescribe" disabled>Describe only (don't open)</button>
+    <span class="muted">Reads the descriptors the browser already has. Sends nothing.</span></div>
+  <pre id="usbDescription" class="mono"></pre>
+
+  <h3>2. Open and claim, one step at a time</h3>
+  <div class="row steps">
+    <button type="button" id="usbOpen" disabled>Open</button>
+    <label>Configuration <select id="usbConfig"></select></label>
+    <button type="button" id="usbSelectConfig" disabled>Select configuration</button>
+    <label>Interface <select id="usbIntf"></select></label>
+    <button type="button" id="usbClaim" disabled>Claim interface</button>
+    <label>Alternate <input id="usbAlt" type="number" min="0" value="0" class="num"></label>
+    <button type="button" id="usbSelectAlt" disabled>Select alternate</button>
+    <button type="button" id="usbRelease" disabled>Release interface</button>
+    <button type="button" id="usbClose" disabled>Close</button>
+  </div>
+  <p id="usbExplain" class="explain" hidden></p>
+  <details><summary>Why can claiming fail?</summary>
+    <p>Claiming tells the operating system "this page will talk to this interface now". It fails when something
+      else already has it. <b>SecurityError</b>: Chrome refuses on purpose because the interface is a protected class
+      (HID, audio, video, mass storage, smart card, wireless); use the WebHID tab for HID. <b>NetworkError</b>
+      ("Unable to claim interface"): a driver or program already holds it. On <b>macOS</b> the kernel claims HID and
+      some other interfaces the moment you plug in, and a web page can't take them away; quit the maker's software and
+      replug, and if it still fails that interface is off limits on the Mac. A vendor-specific interface without a
+      driver normally claims fine. On <b>Windows</b> the interface needs the WinUSB driver. On <b>Linux</b> you need a
+      udev rule (see the README).</p>
+  </details>
+
+  <h3>3. Poll an IN endpoint</h3>
+  <div class="row">
+    <label>Endpoint <select id="usbInEp"></select></label>
+    <label>Length <input id="usbInLen" type="number" min="1" max="65536" value="64" class="num"></label>
+    <label>At most every <input id="usbInterval" type="number" min="0" value="50" class="num"> ms</label>
+    <button type="button" id="usbPollStart" disabled>Start polling</button>
+    <button type="button" id="usbPollStop" disabled>Stop</button>
+    <button type="button" id="usbClearHalt" disabled title="Clear a stalled endpoint">Clear halt</button>
+    <label><input type="checkbox" id="usbOnlyChanged" checked> Only log packets that changed</label>
+  </div>
+  <p id="usbPollStatus" class="muted">Not polling. A bulk endpoint waits until the device sends something; a silent device
+    just shows "waiting". Some devices only start talking after the computer sends them a start-up message (step 5).</p>
+  <h4>Bytes of the last packet <small>(number under each byte = how many times it changed; yellow = changed just now)</small></h4>
+  <div id="usbBytes" class="bytegrid mono"></div>
+  <ol id="usbLog" class="log mono"></ol>
+
+  <h3>4. Control request</h3>
+  <div class="box">
+    <div class="row">
+      <label>Preset <select id="usbPreset"><option value="">(type your own)</option></select></label>
+    </div>
+    <div class="row">
+      <label>Direction <select id="ctlDir"><option value="in">in (controlTransferIn, read)</option><option value="out">out (controlTransferOut, write)</option></select></label>
+      <label>Type <select id="ctlType"><option>standard</option><option>class</option><option>vendor</option></select></label>
+      <label>Recipient <select id="ctlRecipient"><option>device</option><option>interface</option><option>endpoint</option><option>other</option></select></label>
+    </div>
+    <div class="row">
+      <label>request <input id="ctlRequest" class="num" value="0x06"></label>
+      <label>value <input id="ctlValue" class="num" value="0x0100"></label>
+      <label>index <input id="ctlIndex" class="num" value="0x0000"></label>
+      <label id="ctlLenBox">length <input id="ctlLength" class="num" value="18"></label>
+      <label id="ctlDataBox" hidden>data (hex) <input id="ctlData" class="hex" size="30"></label>
+    </div>
+    <div class="row">
+      <button type="button" id="ctlSend" disabled>Send control request</button>
+      <span class="muted">Device requests need Open; interface and endpoint requests also need that interface claimed.</span>
+    </div>
+    <pre id="ctlResult" class="mono result"></pre>
+  </div>
+
+  <h3>5. Send bytes to an OUT endpoint</h3>
+  <div class="box">
+    <div class="row">
+      <label>Endpoint <select id="usbOutEp"></select></label>
+      <label>Bytes (hex) <input id="usbOutData" class="hex" size="40" placeholder="type any bytes, e.g. 01 00"></label>
+      <button type="button" id="usbOutSend" disabled>transferOut</button>
+    </div>
+    <p class="muted">No device-specific start-up messages are built in. If a maker documents one, type it here.</p>
+    <pre id="usbOutResult" class="mono result"></pre>
+  </div>
+  <label class="confirm big"><input type="checkbox" id="usbConfirm"> I understand this sends data to the device
+    <small>(needed for control OUT requests and transferOut)</small></label>
+</section>
+
+<!-- ======================================================= Gamepad -->
+<section class="panel" id="panel-gamepad" role="tabpanel" aria-labelledby="tab-gamepad" hidden>
+  <p class="lead"><b>Gamepad API</b>: no chooser, no permission, works in every major browser. Press a button or move a
+    stick first: browsers hide a controller until then. It gives no report description and squeezes every axis into
+    -1..1, but it's the quickest "does it work at all?" check.</p>
+  <div id="padMock" class="mockbar" hidden></div>
+  <div class="row">
+    <button type="button" id="padRecord">Start recording moves</button>
+    <span id="padRecordResult" class="result-inline">Click Start, move one control, then click Stop: it tells you which axis or button that was.</span>
+  </div>
+  <div id="pads"><p class="muted">No game controllers seen yet. Press a button on one.</p></div>
+</section>
+
+<!-- ======================================================= Serial -->
+<section class="panel" id="panel-serial" role="tabpanel" aria-labelledby="tab-serial" hidden>
+  <p class="lead"><b>Web Serial</b> is for boards that show up as a serial port (many Arduino-style boards, USB-serial
+    adapters). Pick the speed the board's program uses, connect, and read its lines.</p>
+  <div class="row">
+    <label>Speed <select id="serBaud"></select> baud</label>
+    <button type="button" id="serConnect" class="primary">Connect</button>
+    <button type="button" id="serDisconnect" disabled>Disconnect</button>
+  </div>
+  <ol id="serLog" class="log mono tall"></ol>
+  <div class="row">
+    <input id="serLine" size="40" placeholder="text to send">
+    <label>Line ending <select id="serEnding"><option value="\n">\n (newline)</option><option value="\r\n">\r\n</option><option value="\r">\r</option><option value="">none</option></select></label>
+    <button type="button" id="serSend" disabled>Send line</button>
+  </div>
+</section>
+
+<!-- ======================================================= Help -->
+<section class="panel" id="panel-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+  <h3>Which tab do I need?</h3>
+  <ol class="flow">
+    <li><b>Is it a game controller</b> (joystick, throttle, levers, pedals, gamepad)? Start with <b>Gamepad</b>: if it moves
+      there, it works. Then use <b>WebHID</b> to see exactly how it describes its axes, hat and buttons.</li>
+    <li><b>Is it a panel with lights or a display</b>? Use <b>WebHID</b>. The lights are usually an output or feature report;
+      the descriptor tells you which and how long.</li>
+    <li><b>Not in the WebHID chooser</b>, or someone says "it is not a HID device"? Use <b>WebUSB</b>: Describe only first,
+      then Open, Claim interface, and poll an IN endpoint.</li>
+    <li><b>Arduino-style board that prints text</b>? Use <b>Web Serial</b>.</li>
+    <li><b>Not sure?</b> WebUSB's Describe only lists every interface and says which tab fits each one. It opens nothing.</li>
+  </ol>
+  <h3>Safety</h3>
+  <ul>
+    <li>The page sends nothing unless you click a button that says so. Writes on the WebHID and WebUSB tabs also need the
+      "I understand" box ticked.</li>
+    <li>Only one request runs at a time per device. A request with no answer in 2 seconds is reported as stuck: Close and
+      reopen, or unplug and replug, before trying again.</li>
+    <li>Random bytes can change a device's settings or, rarely, put it in a firmware-update mode. Send what you understand.</li>
+  </ul>
+</section>
+</main>
+
+<section class="sessionlog">
+  <h3>Session log</h3>
+  <div class="row">
+    <button type="button" id="copyReport" class="primary">Copy report</button>
+    <button type="button" id="downloadLog">Download log</button>
+    <button type="button" id="clearLog">Clear log</button>
+    <span id="copyStatus" class="muted"></span>
+  </div>
+  <ol id="log" class="log mono tall"></ol>
+  <textarea id="copyFallback" class="mono" rows="10" hidden aria-label="Report text"></textarea>
+</section>
+<script type="module" src="demo/main.js"></script>
+</body>
+</html>
