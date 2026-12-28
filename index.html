@@ -53,6 +53,8 @@
   <div id="hidDevice" class="devicebox">No HID device yet.</div>
 
   <details open><summary>What the device says about itself (collections and reports)</summary>
+    <div class="row"><button type="button" class="copyText" data-copy="hidTree">Copy</button>
+      <span class="muted copyTextStatus" data-for="hidTree"></span></div>
     <pre id="hidTree" class="mono"></pre>
   </details>
 
@@ -119,6 +121,8 @@
   <h3>1. Describe only (don't open)</h3>
   <div class="row"><button type="button" id="usbDescribe" disabled>Describe only (don't open)</button>
     <span class="muted">Reads the descriptors the browser already has. Sends nothing.</span></div>
+  <div class="row"><button type="button" class="copyText" data-copy="usbDescription">Copy</button>
+    <span class="muted copyTextStatus" data-for="usbDescription"></span></div>
   <pre id="usbDescription" class="mono"></pre>
 
   <h3>2. Open and claim, one step at a time</h3>

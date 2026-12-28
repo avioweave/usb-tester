@@ -1,6 +1,6 @@
 // AvioWeave USB tester: poke at any USB device from a web page (WebHID, WebUSB, Gamepad API, Web Serial).
 // Plain ES modules, no dependencies, no build step. See README.md.
-export const VERSION = '0.1.5';
+export const VERSION = '0.1.6';
 
 export { hex, toHex, asBytes, parseHex, parseNumber, changedBytes, changedBits, toBinary } from './hex.js';
 export { PAGES, pageName, usageName, fullUsageName, splitUsage, isVendorPage, isAxisUsage, isHatUsage, collectionTypeName } from './hid-usages.js';

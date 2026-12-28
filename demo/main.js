@@ -79,6 +79,23 @@ $('#copyReport').addEventListener('click', guard(log, 'page', async () => {
     $('#copyStatus').textContent = 'The browser blocked the clipboard: the report is in the box below; copy it from there.';
   }
 }));
+// ---- Copy buttons on the description boxes (what the device says about itself)
+for (const btn of document.querySelectorAll('button.copyText')) {
+  btn.addEventListener('click', guard(log, 'page', async () => {
+    const id = btn.dataset.copy, text = $('#' + id).textContent.trim();
+    const status = document.querySelector(`.copyTextStatus[data-for="${id}"]`);
+    window.demo.lastCopyText = { id, text };
+    if (!text) { status.textContent = 'Nothing to copy yet: pick a device first.'; return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = `Copied ${text.split('\n').length} lines. Paste them into the chat.`;
+    } catch {
+      const r = document.createRange(); r.selectNodeContents($('#' + id));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      status.textContent = 'The browser blocked the clipboard: the text is selected; press Cmd+C (Ctrl+C).';
+    }
+  }));
+}
 $('#downloadLog').addEventListener('click', () => {
   const text = `${reportText()}\n\n== Whole session log\n${log.text()}`;
   const a = document.createElement('a');

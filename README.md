@@ -25,7 +25,8 @@ Plain JavaScript modules, no dependencies, no build step. The library under `src
 other AvioWeave projects can reuse the descriptor decoding, the careful one-request-at-a-time device access and the
 mocks.
 
-> Status: 0.1.5. New on the WebUSB tab: **Send a sequence** lets you type several packets, one per line, and send
+> Status: 0.1.6. New: a **Copy** button above "What the device says about itself" (WebHID) and above the
+> WebUSB description copies just that text, for pasting into a chat. From 0.1.5, on the WebUSB tab: **Send a sequence** lets you type several packets, one per line, and send
 > them all once or over and over until you click Stop, while polling keeps reading the replies. A new **IN frames**
 > view shows just the data bytes of each received packet and can split a stream of `FF`-framed messages, even when
 > one message is spread over two packets. **Load example** fills the box with the Knobster V2 start-up messages
