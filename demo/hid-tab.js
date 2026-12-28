@@ -1,5 +1,5 @@
 // hid-tab.js - the WebHID tab: pick, describe, live input with changed bits, explicit send/receive.
-import { HidTester, describeHidDevice, layoutSummary, reportChoices, parseHex, toHex, bitRange } from '../src/index.js';
+import { HidTester, describeHidDevice, layoutSummary, reportChoices, parseHex, toHex, bitRange, significantChanges } from '../src/index.js';
 import { $, esc, hexHtml, bitsHtml, prepend, fillSelect, time, guard } from './ui.js';
 
 export function setupHid({ hid, log, mock }) {
@@ -7,6 +7,8 @@ export function setupHid({ hid, log, mock }) {
   const g = (fn) => guard(log, 'hid', fn);
   const allowedList = [];
   let shown = 0;
+  let lastLogged = null;
+  let quiet = 0;                   // decoded values of the last logged report (for the wiggle filter)
 
   if (!hid) {
     $('#hidDevice').innerHTML = 'WebHID is not available here. Use <b>Chrome</b> or <b>Edge</b> on a computer, over https or localhost.';
@@ -83,7 +85,7 @@ export function setupHid({ hid, log, mock }) {
   }));
 
   // live input
-  $('#hidClearLog').addEventListener('click', () => { $('#hidLog').innerHTML = ''; });
+  $('#hidClearLog').addEventListener('click', () => { $('#hidLog').innerHTML = ''; lastLogged = null; });
   t.addEventListener('input', (e) => {
     const x = e.detail;
     $('#hidCount').textContent = `${t.counts.reports} reports`;
@@ -97,7 +99,12 @@ export function setupHid({ hid, log, mock }) {
     if ($('#hidPause').checked) return;
     const onlyChanges = $('#hidOnlyChanges').checked;
     if (onlyChanges && !x.changedFields.length) return;                 // a repeat of the last report: nothing new to log
-    const list = onlyChanges ? x.decoded.filter((d) => x.changedFields.includes(d.field.name)) : x.decoded;
+    // fine axes (16-bit sticks) wiggle by a few counts all the time: log an axis only once it moved this far
+    const wiggle = Math.max(0, Number($('#hidWiggle').value) || 0);
+    const worth = onlyChanges ? significantChanges(lastLogged, x.decoded, wiggle) : x.changedFields;
+    if (onlyChanges && !worth.length) { $('#hidQuiet').textContent = `(${++quiet} small wiggles not listed)`; return; }
+    lastLogged = x.decoded;
+    const list = onlyChanges ? x.decoded.filter((d) => worth.includes(d.field.name)) : x.decoded;
     prepend($('#hidLog'), `<span class="muted">${time(x.time)}</span> id ${x.reportId} &nbsp;${hexHtml(x.bytes, changedByteIdx)} &nbsp;<span class="decoded">${esc(list.map((d) => d.text).join('; '))}</span>`);
   });
   t.addEventListener('select', showDevice);

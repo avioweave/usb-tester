@@ -168,6 +168,27 @@ export function changedFields(prev, next) {
   return out;
 }
 
+/**
+ * Fields worth logging, compared with the values last LOGGED (not the previous report), so a slow drift still
+ * shows up once it adds up. Buttons, hats and lists count on any change; an axis only when it moved at least
+ * `percent` of its logical range. percent 0 = every change (same as changedFields against the last log).
+ */
+export function significantChanges(lastLogged, next, percent = 0) {
+  if (!lastLogged) return next.map((d) => d.field.name);
+  const out = [];
+  next.forEach((d, i) => {
+    const p = lastLogged[i];
+    if (!p) { out.push(d.field.name); return; }
+    if (JSON.stringify(p.value) === JSON.stringify(d.value)) return;
+    const f = d.field;
+    if (percent > 0 && f.kind === 'axis' && !f.relative && f.max > f.min && typeof d.value === 'number') {
+      if ((Math.abs(d.value - p.value) / (f.max - f.min)) * 100 < percent) return;
+    }
+    out.push(f.name);
+  });
+  return out;
+}
+
 /** Which byte/bit range a field covers, e.g. "byte 2 bits 0-3" or "bytes 0-1". */
 export function bitRange(offset, size) {
   const end = offset + size - 1;

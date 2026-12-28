@@ -65,6 +65,16 @@ await page.uncheck('#hidOnlyChanges');
 await page.evaluate(() => window.demo.mocks.hid.devices[0].send()); await wait();
 check('repeated report is logged with "only changed" off', (await page.$$('#hidLog li')).length === rowsBefore + 1);
 await page.check('#hidOnlyChanges');
+// a fine axis wiggling by a hair is not listed (default: ignore under 1 %), a real move is
+const rowsW = (await page.$$('#hidLog li')).length;
+await page.evaluate(() => { const j = window.demo.mocks.hid.devices[0]; j.axis('X', 0.502); j.axis('X', 0.498); j.axis('X', 0.503); }); await wait();
+check('axis wiggles under 1 % are not listed', (await page.$$('#hidLog li')).length === rowsW && /small wiggles not listed/.test(await text('#hidQuiet')), `${(await page.$$('#hidLog li')).length} vs ${rowsW}; ${await text('#hidQuiet')}`);
+await page.evaluate(() => window.demo.mocks.hid.devices[0].axis('X', 0.8)); await wait();
+check('a real axis move is listed', (await page.$$('#hidLog li')).length === rowsW + 1 && /X = /.test(await text('#hidLog li:first-child')));
+await page.fill('#hidWiggle', '0');
+await page.evaluate(() => window.demo.mocks.hid.devices[0].axis('X', 0.801)); await wait();
+check('wiggle filter 0 lists every change', (await page.$$('#hidLog li')).length === rowsW + 2);
+await page.fill('#hidWiggle', '1');
 const btn = await page.$('#mockHidBtn');
 const bb = await btn.boundingBox();
 await page.mouse.move(bb.x + 5, bb.y + 5); await page.mouse.down(); await wait();

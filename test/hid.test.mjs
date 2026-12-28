@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   VERSION, parseHex, toHex, parseNumber, changedBits, changedBytes, usageName, pageName,
-  reportLayouts, decodeReport, describeHidDevice, hatDirection, bitRange, layoutSummary, changedFields,
+  reportLayouts, decodeReport, significantChanges, describeHidDevice, hatDirection, bitRange, layoutSummary, changedFields,
   RequestLane, SessionLog, HidTester, HID_FILTERS, createMockHid, JOYSTICK_COLLECTIONS, PANEL_COLLECTIONS,
 } from '../src/index.js';
 
@@ -175,4 +175,17 @@ test('HidTester: a hanging feature read times out and blocks later requests unti
   assert.ok(next.refused);
   await t.reopen();
   assert.ok((await t.send('output', 0, [1])).ok);
+});
+
+test('significantChanges ignores small axis wiggles but keeps buttons, hats and slow drift', () => {
+  const ax = { name: 'X', kind: 'axis', min: 0, max: 65535 }, bt = { name: 'Button 1', kind: 'button', min: 0, max: 1 };
+  const hat = { name: 'Hat switch', kind: 'hat', min: 1, max: 8 };
+  const r = (x, b, h) => [{ field: ax, value: x }, { field: bt, value: b }, { field: hat, value: h }];
+  assert.deepEqual(significantChanges(null, r(100, 0, 0), 1), ['X', 'Button 1', 'Hat switch']);
+  const logged = r(32768, 0, 0);
+  assert.deepEqual(significantChanges(logged, r(32790, 0, 0), 1), []);              // 22 counts of 65535: a wiggle
+  assert.deepEqual(significantChanges(logged, r(32790, 1, 0), 1), ['Button 1']);    // a press always counts
+  assert.deepEqual(significantChanges(logged, r(32790, 0, 3), 1), ['Hat switch']);
+  assert.deepEqual(significantChanges(logged, r(33500, 0, 0), 1), ['X']);           // 732 counts > 1% (655)
+  assert.deepEqual(significantChanges(logged, r(32790, 0, 0), 0), ['X']);           // 0 = every change
 });

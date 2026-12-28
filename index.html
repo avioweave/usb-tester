@@ -62,6 +62,8 @@
   <div class="row">
     <label><input type="checkbox" id="hidPause"> Pause the log</label>
     <label><input type="checkbox" id="hidOnlyChanges" checked> Only list changed fields <small class="muted">(reports that change nothing are skipped)</small></label>
+    <label title="Fine axes jitter by a few counts even when untouched. Buttons and hats are always listed.">Ignore axis wiggles under
+      <input type="number" id="hidWiggle" min="0" max="50" step="0.5" value="1" style="width:4.5em">% <span id="hidQuiet" class="muted"></span></label>
     <button type="button" id="hidClearLog">Clear</button>
     <span id="hidCount" class="muted">0 reports</span>
   </div>
