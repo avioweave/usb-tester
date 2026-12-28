@@ -8,8 +8,8 @@
 //   await t.control({ direction: 'in', requestType: 'standard', recipient: 'device', request: 6, value: 0x0100, index: 0, length: 18 });
 //   await t.transferOut(4, Uint8Array.of(1, 2, 3));                    // writes only when the person asks
 //
-// The tester never sends anything on its own and has no device-specific "magic" messages built in: you type the
-// bytes. Control requests and OUT transfers go one at a time with a 2 s timeout (RequestLane); the IN poll loop runs
+// The tester never sends anything on its own: you type the bytes (or load an example into the box, which sends
+// nothing until you click Send). Control requests and OUT transfers go one at a time with a 2 s timeout (RequestLane); the IN poll loop runs
 // on its own endpoint beside them.
 import { toHex, asBytes, changedBytes } from './hex.js';
 import { describeUsbDevice, explainDescriptorBytes, PROTECTED_CLASSES, interfacesOf } from './usb-descriptor.js';
@@ -158,14 +158,14 @@ export class UsbTester extends EventTarget {
     return r;
   }
 
-  /** Send bytes on an OUT endpoint (bulk or interrupt). */
-  async transferOut(endpointNumber, data) {
+  /** Send bytes on an OUT endpoint (bulk or interrupt). `note` is added to the log line (e.g. "sequence line 3"). */
+  async transferOut(endpointNumber, data, { note = '' } = {}) {
     const d = this._need();
     const bytes = asBytes(data);
     const call = `device.transferOut(${endpointNumber}, [${toHex(bytes)}])`;
     const r = await this.lane.run(call, () => d.transferOut(endpointNumber, bytes), bytes);
-    if (r.ok) this._say(`${call} ok in ${r.ms} ms: status ${r.value?.status}, ${r.value?.bytesWritten ?? '?'} bytes written`);
-    else this._say(r.text, r.refused ? 'warn' : 'error');
+    if (r.ok) this._say(`${call} ok in ${r.ms} ms: status ${r.value?.status}, ${r.value?.bytesWritten ?? '?'} bytes written${note ? ` (${note})` : ''}`);
+    else this._say(`${r.text}${note ? ` (${note})` : ''}`, r.refused ? 'warn' : 'error');
     this.dispatchEvent(ev('request', r));
     return r;
   }

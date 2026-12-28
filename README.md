@@ -25,7 +25,12 @@ Plain JavaScript modules, no dependencies, no build step. The library under `src
 other AvioWeave projects can reuse the descriptor decoding, the careful one-request-at-a-time device access and the
 mocks.
 
-> Status: 0.1.4. Fixed, and confirmed on a real device: after claiming a real WebUSB interface the endpoint lists stayed empty, because the page copied the browser's endpoint objects with `{ ...e }`, which copies nothing from them. The log also notes what the browser reports at claim time. With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
+> Status: 0.1.5. New on the WebUSB tab: **Send a sequence** lets you type several packets, one per line, and send
+> them all once or over and over until you click Stop, while polling keeps reading the replies. A new **IN frames**
+> view shows just the data bytes of each received packet and can split a stream of `FF`-framed messages, even when
+> one message is spread over two packets. **Load example** fills the box with the Knobster V2 start-up messages
+> (from facts in Sim Innovations' own library); they are not yet tried on a real knob. 0.1.4 fixed empty endpoint
+> lists on real WebUSB devices. Tested with the pretend devices (unit tests and a browser test of every tab).
 > **WebHID tab used on one real device** (macOS + Chrome): a USB lever box, "FlightSimStuff Controller"
 > (`04d8:e7e5`), was found, its description read, and every control mapped from the raw reports. **WebUSB
 > on a real vendor-specific knob box** (Knobster, `16d0:0e8a`, macOS + Chrome): Describe only, open, select
@@ -84,10 +89,24 @@ cockpit components into a unified experience.
 4. **Control request**: a form for `controlTransferIn`/`controlTransferOut` (type standard/class/vendor, recipient,
    request, value, index, and a length or hex data) with presets for the standard requests GET_DESCRIPTOR (device,
    configuration, string 0 to 3), GET_STATUS and GET_CONFIGURATION. Descriptor answers are decoded in words.
-5. **Send bytes to an OUT endpoint** with `transferOut`. No device-specific start-up messages are built in: you
-   type whatever bytes you want to send.
+5. **Send bytes to an OUT endpoint** with `transferOut`: type whatever bytes you want to send. Nothing is ever sent
+   on its own.
+   - **Send a sequence**: a box with one packet per line, as hex. `#` starts a comment, on its own line or after the
+     bytes. Each line is filled with zeros up to the endpoint's packet size, and a line that is too long is refused
+     with its line number. **Send all once** sends every line in order, about 20 ms apart. **Repeat** sends one line
+     every N ms (100 by default) over and over until **Stop**. If the box has a `# repeat-from-here` line, Repeat
+     sends the lines above it once and loops only the lines below it. Every packet sent is in the session log, and
+     polling (step 3) keeps running at the same time.
+   - **Load example** fills the box; it sends nothing. The one example is the Knobster V2 start-up (see
+     [A vendor-specific knob box](#a-vendor-specific-knob-box-not-hid)).
 
-Control OUT requests and `transferOut` stay locked until you tick **I understand this sends data to the device**.
+**IN frames** (under step 3) is a helper view of the packets polling reads. Many devices start each packet with a count
+byte (how many data bytes follow); when a packet looks like that, the view shows just the data bytes. Tick **Decode
+FF-framed stream** if those bytes are messages written as `FF`, length, payload (an `FF` inside a payload is sent
+twice): the view joins bytes across packets and lists each whole message, also in the session log.
+
+Control OUT requests, `transferOut` and Send a sequence stay locked until you tick **I understand this sends data to
+the device**; unticking it stops a running Repeat.
 
 ### Gamepad
 
@@ -113,7 +132,9 @@ never ends in a newline (a prompt, for example) still shows up after a short pau
   controller with a hat (Gamepad) and an echoing serial port. Every chooser hands out a pretend device, a dashed bar
   on each tab moves its controls, and nothing touches real hardware. `&hang=1` makes the pretend panel never answer
   feature requests, so you can see the timeout handling; `&claim=fail` makes WebUSB claims fail like a driver-owned
-  interface.
+  interface. `&device=framed` makes the WebUSB chooser give a pretend framed knob box: it answers a hello message
+  with a made-up reply and, after any set-up message, sends pretend turn and button messages, so you can try Send a
+  sequence and IN frames without hardware.
 
 ## Probing your first devices
 
@@ -127,8 +148,10 @@ only says which hardware this was tried with). Public sources say it enumerates 
 `ff` (vendor specific), one interface with a bulk OUT endpoint 4 and a bulk IN endpoint 3 (address `0x83`), 16-byte
 packets, no HID interface, and that it stays silent until the computer sends it a start-up message
 ([linux-hardware.org](https://linux-hardware.org/?id=usb%3A16d0-0e8a);
-[AeroCommons](https://aerocommons.org/articles/2026-10-14-knobster-zero-events-linux-efis/), facts only). Those
-messages are not published anywhere we can use (see White room), so they are not built in.
+[AeroCommons](https://aerocommons.org/articles/2026-10-14-knobster-zero-events-linux-efis/), facts only). The
+start-up messages in **Load example** come from facts in Sim Innovations' own
+[libknobster](https://github.com/SimInnovations/libknobster) library, whose README says "There is no license in
+place. You can use this software as you please." (see White room). They have not been tried on a real knob yet.
 
 1. **WebUSB tab, Pick a USB device**, choose the knob, then **Describe only (don't open)**. Check: vendor `0x16d0`
    product `0x0e8a`, class `0xff vendor specific`, interface 0 with endpoint 3 IN bulk and endpoint 4 OUT bulk.
@@ -136,8 +159,14 @@ messages are not published anywhere we can use (see White room), so they are not
    so the claim should work; if it fails, the page says why.
 3. **Poll**: pick endpoint 3, length 16 (or the packet size shown), at most every 50 ms, **Start polling**. Turn and
    push the knob. If the status stays "waiting", the device is waiting to be spoken to first, as reported.
-4. Click **Copy report** and paste it back. That settles what the browser sees and whether the interface can be
-   claimed on this computer. Talking to it for real needs the start-up message from the maker.
+4. **Start-up messages** (step 5, Send a sequence): tick **I understand this sends data to the device**, pick
+   endpoint 4, and in **Load example** pick *Knobster V2 start-up*. With polling still running and **Decode
+   FF-framed stream** ticked, click **Send all once**. A reply should show in IN frames as a message starting `02`.
+   Then click **Repeat** (it keeps re-sending the set-up lines about every 100 ms, the way the maker's library does),
+   turn and push the knob, and watch IN frames for messages starting `0b`, `0c` (turns), `0d` and `0e` (button).
+   Click **Stop** when done.
+5. Click **Copy report** and paste it back. That settles what the browser sees, whether the interface can be claimed
+   on this computer, and whether the start-up messages wake the knob.
 
 ### A USB lever box (a plain HID game controller)
 
@@ -236,9 +265,14 @@ button.onclick = async () => {                       // choosers need a click
   `close`, `disconnect`. `HID_FILTERS` holds the quick filters.
 - `UsbTester({ usb, log, os, timeoutMs })`: `request()`, `allowed()`, `select(device)`, `describe()`, `open()`,
   `selectConfiguration(n)`, `claimInterface(n)` (failed claims carry `explain`), `selectAlternate(n, alt)`,
-  `releaseInterface(n)`, `clearHalt(dir, ep)`, `control(setup)`, `transferOut(ep, bytes)`,
+  `releaseInterface(n)`, `clearHalt(dir, ep)`, `control(setup)`, `transferOut(ep, bytes, { note })`,
   `startPoll({ endpointNumber, length, intervalMs })`, `stopPoll()`, `report()`, `close()`; events `packet`,
   `pollstop`, `state`, `request`, `select`, `disconnect`.
+- Sequences and frames: `parseSequence(text, packetSize)` (one hex packet per line, `#` comments, zero padding,
+  `repeatFrom` after a `# repeat-from-here` line), `padPacket(bytes, size)`, `SequenceRunner({ send })` with
+  `sendAll(packets, { gapMs })`, `repeat(packets, { everyMs, from })`, `stop()` and events `sent`, `done`;
+  `countedData(packet)` ([count][data...] or null), `FrameDecoder` (`push(bytes)` returns whole `FF`, length, payload
+  frames, joined across packets, doubled `FF` undone), `encodeFrame(payload)`.
 - `SerialTester({ serial, log })`: `connect({ baudRate })`, `sendLine(text, ending)`, `disconnect()`, `report()`;
   event `line`.
 - Gamepad helpers: `snapshot`, `parseGamepadId`, `hatFromAxis`, `dpadFromButtons`, `MoveRecorder`,
@@ -258,12 +292,13 @@ is plugged in, which is why *Describe only* can show them without opening anythi
 **report descriptor**, a small table that says "report 0 is 9 bytes: four 12-bit axes, a 4-bit hat switch, 4 bits of
 padding, 12 one-bit buttons, 4 more bits of padding". Chrome parses it and hands it to the page as
 `HIDDevice.collections`; `src/hid-descriptor.js` walks that tree into a flat list of fields with bit offsets and
-decodes every report with it. Nothing in the tester is specific to one product: it reads whatever the device says.
+decodes every report with it. Nothing in the tester is specific to one product (apart from the one example in Load example, which only fills a
+box): it reads whatever the device says.
 
 Files: `src/hex.js` (typing and showing bytes), `hid-usages.js` (names from the HID Usage Tables),
 `hid-descriptor.js`, `hid-session.js`, `usb-descriptor.js`, `usb-session.js`, `gamepad-watch.js`,
-`serial-session.js`, `request-lane.js`, `session-log.js`, `report.js`, `mock.js`. Demo: `index.html` and `demo/`
-(one module per tab).
+`sequence.js` (Send a sequence and IN frames), `serial-session.js`, `request-lane.js`, `session-log.js`, `report.js`,
+`mock.js`. Demo: `index.html` and `demo/` (one module per tab, plus `sequence-examples.js`).
 
 ## Tested hardware
 
@@ -278,9 +313,12 @@ Files: `src/hex.js` (typing and showing bytes), `hid-usages.js` (names from the 
 ## White room and sources
 
 Only public specifications, documentation and facts were used. No code was copied. No GPL-licensed code was read:
-the only public copy of the knob box's start-up messages we know of sits in a GPL project, which we did not open, and
-that is one reason the tester has no device-specific messages built in. We did not reverse engineer any maker's
-software, drivers or firmware. The pretend devices' descriptors are made up; the pretend vendor device uses the
+a GPL project also holds the knob box's start-up messages, and we did not open it. The one built-in example, the
+Knobster V2 start-up in Send a sequence, lists facts (bytes, order and timing) read from Sim Innovations' own
+[libknobster](https://github.com/SimInnovations/libknobster), whose README says "There is no license in place. You
+can use this software as you please."; none of its code is copied, and nothing from the libusb library bundled with
+it was used. The example only fills the box; it is never sent unless you click a send button. We did not reverse
+engineer any other maker's software, drivers or firmware. The pretend devices' descriptors are made up; the pretend vendor device uses the
 [pid.codes](https://pid.codes/) test ids `0x1209:0x0001`.
 
 - W3C/WICG: [WebHID API](https://wicg.github.io/webhid/), [WebUSB API](https://wicg.github.io/webusb/) (including its

@@ -235,6 +235,67 @@ await page.waitForFunction(() => /interface 0 claimed/.test(document.querySelect
 check('empty current alternate: IN list falls back to the descriptor', /3 IN bulk \(64 bytes\)/.test(await page.$eval('#usbInEp', (s) => s.textContent)));
 check('empty current alternate: OUT list falls back too', /4 OUT bulk/.test(await page.$eval('#usbOutEp', (s) => s.textContent)));
 
+// ---- Send a sequence and IN frames, with the pretend framed knob box (&device=framed)
+await page.goto(base + '?mock=1&device=framed#usb');
+await page.waitForFunction(() => window.demo);
+await page.click('#usbPick');
+await page.waitForFunction(() => /Framed knob box/.test(document.querySelector('#usbDevice').textContent));
+check('&device=framed: the chooser gives the framed knob box', true);
+await page.click('#usbOpen');
+await page.waitForFunction(() => !document.querySelector('#usbClaim').disabled);
+await page.click('#usbSelectConfig'); await wait();
+await page.click('#usbClaim');
+await page.waitForFunction(() => /interface 0 claimed/.test(document.querySelector('#usbDevice').textContent));
+check('framed box: OUT endpoint 4 with 16-byte packets', /4 OUT bulk \(16 bytes\)/.test(await page.$eval('#usbOutEp', (s) => s.textContent)));
+check('sequence buttons locked until the confirm box is ticked', await page.isDisabled('#usbSeqAll') && await page.isDisabled('#usbSeqRepeat') && await page.isDisabled('#usbSeqStop'));
+await page.fill('#usbInterval', '5');
+await page.check('#usbFrameDecode');
+await page.click('#usbPollStart');
+await page.check('#usbConfirm');
+const box = () => page.evaluate(() => { const b = window.demo.mocks.usb.devices[2]; return { out: b.outLog.map((o) => ({ hex: Array.from(o.bytes, (x) => x.toString(16).padStart(2, '0')).join(' '), at: o.at })), seen: { ...b.framed.seen, frames: undefined } }; });
+await page.fill('#usbSeqText', '# too long\n00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10');
+await page.click('#usbSeqAll');
+await page.waitForFunction(() => /Line 2 has 17 bytes/.test(document.querySelector('#usbSeqResult').textContent));
+check('a line longer than the packet size is refused, nothing sent', /packets are 16 bytes/.test(await text('#usbSeqResult')) && (await box()).out.length === 0);
+await page.selectOption('#usbSeqExample', 'knobster-v2');
+const loaded = await page.inputValue('#usbSeqText');
+check('Load example fills the box (marker, comments, 9 lines)', /# Hello, then wait for the reply on IN 3\n03 FF 01 01\n03 FF 01 16/.test(loaded) && /# repeat-from-here/.test(loaded) && /09 FF 07 04 01 01 02 02 03 02/.test(loaded) && /FF 02 0D 04/.test(loaded) && (await box()).out.length === 0);
+await page.click('#usbSeqAll');
+await page.waitForFunction(() => /Done \(all sent\)\. 9 packet/.test(document.querySelector('#usbSeqResult').textContent));
+let b1 = await box();
+const gaps = b1.out.slice(1).map((o, i) => o.at - b1.out[i].at);
+check('Send all once: 9 packets in order, zero-padded to 16 bytes, about 20 ms apart',
+  b1.out.length === 9 && b1.out[0].hex === '03 ff 01 01 00 00 00 00 00 00 00 00 00 00 00 00' && b1.out[8].hex.startsWith('09 ff 07 04 01 01 02 02 03 02 00') && gaps.every((g) => g >= 15), JSON.stringify(gaps));
+check('every packet sent is in the session log as hex', /device\.transferOut\(4, \[03 ff 01 01 00 00 00 00 00 00 00 00 00 00 00 00\]\) ok in \d+ ms.*\(sequence line \d+\)/.test(await text('#log')) && (await text('#log')).match(/\(sequence line \d+\)/g).length === 9);
+await page.waitForFunction(() => /frame: 02 00 00 00 00 00 00 02/.test(document.querySelector('#usbFrames').textContent));
+check('IN frames: count lines and the reply frame joined across packets', /count 6: ff 08 02 00 00 00/.test(await text('#usbFrames')) && /IN frame: 02 00 00 00 00 00 00 02/.test(await text('#log')));
+await page.waitForFunction(() => /frame: 0b 00/.test(document.querySelector('#usbFrames').textContent) && /frame: 0d 04/.test(document.querySelector('#usbFrames').textContent));
+check('IN frames: pretend turn and button frames decoded after set-up', true);
+check('Repeat every defaults to 100 ms', (await page.inputValue('#usbSeqEvery')) === '100');
+await page.fill('#usbSeqEvery', '30');
+const pollBefore = await page.evaluate(() => window.demo.usb.poll?.stats.packets ?? -1);
+await page.click('#usbSeqRepeat');
+await page.waitForFunction(() => /Repeating, round 3/.test(document.querySelector('#usbSeqResult').textContent));
+check('Stop is enabled while repeating, sends are locked', !(await page.isDisabled('#usbSeqStop')) && await page.isDisabled('#usbSeqAll'));
+const pollDuring = await page.evaluate(() => window.demo.usb.poll?.stats.packets ?? -1);
+await page.click('#usbSeqStop');
+await page.waitForFunction(() => /Done \(Stop clicked\)/.test(document.querySelector('#usbSeqResult').textContent));
+const b2 = await box();
+const rep = b2.out.slice(9).map((o) => o.hex.slice(0, 11));
+check('Repeat: hello and 16 once, then only the set-up lines loop',
+  rep.filter((h) => h === '03 ff 01 01').length === 1 && rep.filter((h) => h === '03 ff 01 16').length === 1 && rep.filter((h) => h.startsWith('07') || h.startsWith('09')).length >= 14 && rep[0] === '03 ff 01 01' && rep[1] === '03 ff 01 16', rep.join(' | '));
+check('polling kept running during Repeat', pollBefore >= 0 && pollDuring > pollBefore && /polling/.test(await text('#usbDevice')), `${pollBefore} -> ${pollDuring}`);
+await wait(200);
+check('Stop: nothing more is sent', (await box()).out.length === b2.out.length);
+await shot('usb-sequence', '#usbSeqText');
+await page.click('#usbSeqRepeat');
+await page.waitForFunction(() => /Repeating/.test(document.querySelector('#usbSeqResult').textContent));
+await page.uncheck('#usbConfirm');
+await page.waitForFunction(() => /Done \(the "I understand" box was unticked\)/.test(document.querySelector('#usbSeqResult').textContent));
+const n3 = (await box()).out.length; await wait(150);
+check('unticking the confirm box stops Repeat and locks the buttons', (await box()).out.length === n3 && await page.isDisabled('#usbSeqRepeat'));
+await page.click('#usbPollStop');
+
 // ---- 9. without pretend devices, and phone width
 await page.goto(base);
 await page.waitForFunction(() => window.demo);

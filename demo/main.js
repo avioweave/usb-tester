@@ -15,10 +15,11 @@ const log = new SessionLog();
 const caps = capabilities(navigator, window.isSecureContext);
 
 // pretend devices (?mock=1); &hang=1 makes the pretend panel never answer feature requests;
-// &alt=empty makes a claimed USB interface report its current alternate with no endpoints (seen on macOS Chrome)
+// &alt=empty makes a claimed USB interface report its current alternate with no endpoints (seen on macOS Chrome);
+// &device=framed makes the WebUSB chooser hand out the pretend framed knob box first
 const mocks = useMock ? {
   hid: createMockHid({ hangFeature: params.get('hang') === '1' }),
-  usb: createMockUsb({ claimFails: params.get('claim') === 'fail', emptyAlternate: params.get('alt') === 'empty' }),
+  usb: createMockUsb({ claimFails: params.get('claim') === 'fail', emptyAlternate: params.get('alt') === 'empty', pick: params.get('device') === 'framed' ? 2 : 0 }),
   gamepads: createMockGamepads(),
   serial: createMockSerial(),
 } : null;

@@ -160,6 +160,16 @@
   <h4>Bytes of the last packet <small>(number under each byte = how many times it changed; yellow = changed just now)</small></h4>
   <div id="usbBytes" class="bytegrid mono"></div>
   <ol id="usbLog" class="log mono"></ol>
+  <h4>IN frames <small>(a helper view of the same packets)</small></h4>
+  <div class="row">
+    <label><input type="checkbox" id="usbFrameDecode"> Decode FF-framed stream</label>
+    <button type="button" id="usbFramesClear">Clear</button>
+  </div>
+  <p class="muted">Many devices start each packet with a count byte: how many data bytes follow. When a packet looks like
+    that, this list shows just its data bytes. Tick <b>Decode FF-framed stream</b> if the data is a stream of frames
+    written as <code>FF</code>, length, payload (an <code>FF</code> inside a payload is sent twice). A frame can
+    continue in the next packet, so the bytes are joined first. Decoded frames also go to the session log.</p>
+  <ol id="usbFrames" class="log mono"></ol>
 
   <h3>4. Control request</h3>
   <div class="box">
@@ -192,11 +202,28 @@
       <label>Bytes (hex) <input id="usbOutData" class="hex" size="40" placeholder="type any bytes, e.g. 01 00"></label>
       <button type="button" id="usbOutSend" disabled>transferOut</button>
     </div>
-    <p class="muted">No device-specific start-up messages are built in. If a maker documents one, type it here.</p>
+    <p class="muted">Nothing is ever sent on its own. If a maker documents a start-up message, type it here.</p>
     <pre id="usbOutResult" class="mono result"></pre>
+    <h4>Send a sequence</h4>
+    <p class="muted">One packet per line, as hex. <code>#</code> starts a comment. Each line is filled with zeros up to
+      the endpoint's packet size; a longer line is refused. <b>Send all once</b> sends every line in order, about
+      20 ms apart. <b>Repeat</b> sends one line every N ms, over and over, until <b>Stop</b>; if there is a
+      <code># repeat-from-here</code> line, the lines above it are sent once and only the lines below it repeat.
+      Polling (step 3) keeps running while this sends. Every packet sent is in the session log.</p>
+    <div class="row">
+      <label>Load example <select id="usbSeqExample"></select></label>
+    </div>
+    <textarea id="usbSeqText" class="mono" rows="10" spellcheck="false" placeholder="# one packet per line, for example&#10;03 ff 01 01"></textarea>
+    <div class="row">
+      <button type="button" id="usbSeqAll" disabled>Send all once</button>
+      <label>Repeat every <input id="usbSeqEvery" type="number" min="1" max="60000" value="100" class="num"> ms</label>
+      <button type="button" id="usbSeqRepeat" disabled>Repeat</button>
+      <button type="button" id="usbSeqStop" disabled>Stop</button>
+    </div>
+    <pre id="usbSeqResult" class="mono result"></pre>
   </div>
   <label class="confirm big"><input type="checkbox" id="usbConfirm"> I understand this sends data to the device
-    <small>(needed for control OUT requests and transferOut)</small></label>
+    <small>(needed for control OUT requests, transferOut and Send a sequence)</small></label>
 </section>
 
 <!-- ======================================================= Gamepad -->

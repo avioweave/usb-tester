@@ -2,12 +2,14 @@
 //
 // Each mock imitates the browser object a real device gives the page, closely enough to exercise the same code:
 //   createMockHid()      -> { hid (like navigator.hid), devices: [joystick, panel], requests }
-//   createMockUsb()      -> { usb (like navigator.usb), devices: [vendorBulk, hidInterface], requests }
+//   createMockUsb()      -> { usb (like navigator.usb), devices: [vendorBulk, hidInterface, framedBox], requests }
 //   createMockGamepads() -> { getGamepads, pad, setAxis, press, release, setHat }
 //   createMockSerial()   -> { serial (like navigator.serial), port }
 // All descriptors here are MADE UP for testing. In particular the pretend vendor device uses the pid.codes test
 // ids (0x1209:0x0001), and its "send anything to start" behavior is a generic stand-in for devices that stay
-// silent until the computer speaks first. It is not any real product's protocol.
+// silent until the computer speaks first. It is not any real product's protocol. The pretend framed knob box
+// (0x1209:0x0003) uses a counted-packet, FF-framed layout like a small knob box, but its reply and event bytes are
+// made up for testing (dummy channel 00, no real serial number).
 import { reportLayouts, writeBits } from './hid-descriptor.js';
 import { buildDeviceDescriptor, buildConfigDescriptor, buildStringDescriptor } from './usb-descriptor.js';
 import { asBytes } from './hex.js';
@@ -156,6 +158,60 @@ function browserLike(config) {
   return config;
 }
 
+/** Like a small knob box: one vendor-specific interface, bulk IN 3 and OUT 4, 16-byte packets. */
+const FRAMED_CONFIG = { configurationValue: 1, configurationName: '', interfaces: [{ interfaceNumber: 0, claimed: false, alternates: [{
+  alternateSetting: 0, interfaceClass: 0xff, interfaceSubclass: 0x00, interfaceProtocol: 0x00, interfaceName: '',
+  endpoints: [{ endpointNumber: 3, direction: 'in', type: 'bulk', packetSize: 16 }, { endpointNumber: 4, direction: 'out', type: 'bulk', packetSize: 16 }],
+}] }] };
+
+/**
+ * The pretend framed device's talk. Packets both ways are [count][stream bytes...] padded to 16; the stream is cut
+ * into frames "FF length payload". It answers a frame with payload 01 (hello) with a MADE-UP reply
+ * FF 08 02 00 00 00 00 00 00 02 (channel byte 00, no serial number), and once it has seen any set-up frame
+ * (payload starting 03 or 04) it reports pretend turn and button frames: FF 02 0B 00, FF 02 0C 01, FF 02 0D 04,
+ * FF 02 0E 04, one about every `eventTicks` packet times. It sends at most `chunk` stream bytes per IN packet, so
+ * frames get split across packets the way a real stream can be.
+ */
+function framedBehavior(spec) {
+  const stream = [];
+  const seen = { hello: 0, start: 0, setup: 0, other: 0, frames: [] };
+  const EVENTS = [[0x0b, 0x00], [0x0c, 0x01], [0x0d, 0x04], [0x0e, 0x04]];
+  let ticks = 0, nextEvent = 0;
+  const chunk = spec.chunk ?? 6, eventTicks = spec.eventTicks ?? 8;
+  const queue = (payload) => stream.push(0xff, payload.length, ...payload);
+  return {
+    seen,
+    get setUp() { return seen.setup > 0; },
+    out(bytes) {
+      // each OUT packet is expected to carry whole frames: [count] FF len payload [FF len payload ...]
+      const data = bytes.slice(1, 1 + Math.min(bytes[0] ?? 0, bytes.length - 1));
+      for (let i = 0; i + 1 < data.length && data[i] === 0xff;) {
+        const payload = [...data.slice(i + 2, i + 2 + data[i + 1])];
+        i += 2 + data[i + 1];
+        seen.frames.push(payload);
+        if (payload.length === 1 && payload[0] === 0x01) { seen.hello++; queue([0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02]); }
+        else if (payload.length === 1 && payload[0] === 0x16) seen.start++;
+        else if (payload[0] === 0x03 || payload[0] === 0x04) seen.setup++;
+        else seen.other++;
+      }
+    },
+    tick() {
+      ticks++;
+      if (seen.setup && ticks % eventTicks === 0) queue(EVENTS[nextEvent++ % EVENTS.length]);
+    },
+    hasData: () => stream.length > 0,
+    next() {
+      const part = stream.splice(0, chunk);
+      const p = new Uint8Array(16);
+      p[0] = part.length;
+      p.set(part, 1);
+      return p;
+    },
+    /** Queue a pretend event frame now (payload bytes). */
+    emit(payload) { queue(payload); },
+  };
+}
+
 const HID_CONFIG = { configurationValue: 1, configurationName: '', interfaces: [{ interfaceNumber: 0, claimed: false, alternates: [{
   alternateSetting: 0, interfaceClass: 0x03, interfaceSubclass: 0x00, interfaceProtocol: 0x00, interfaceName: '',
   endpoints: [{ endpointNumber: 1, direction: 'in', type: 'interrupt', packetSize: 8 }],
@@ -168,8 +224,13 @@ function makeUsbDevice(spec) {
   const counts = { transferOut: 0, transferIn: 0, control: 0 };
   const outLog = [];
   let started = false, timer = null, counter = 0, knob = 0;
+  const framed = spec.framed ? framedBehavior(spec) : null;
   const packet = () => Uint8Array.of(counter++ & 0xff, knob & 0xff, 0x00, 0x5a, 0, 0, 0, 0);
-  const deliver = () => { while (waiting.length) waiting.shift().resolve({ status: 'ok', data: new DataView(packet().buffer) }); };
+  const deliver = () => {
+    if (!framed) { while (waiting.length) waiting.shift().resolve({ status: 'ok', data: new DataView(packet().buffer) }); return; }
+    framed.tick();
+    if (waiting.length && framed.hasData()) waiting.shift().resolve({ status: 'ok', data: new DataView(framed.next().buffer) });
+  };
   const abortAll = (why) => { while (waiting.length) waiting.shift().reject(dom('AbortError', why)); };
   const config = (n) => spec.configurations.find((c) => c.configurationValue === n);
   const intf = (n) => d.configuration?.interfaces.find((i) => i.interfaceNumber === n);
@@ -222,7 +283,8 @@ function makeUsbDevice(spec) {
       const i = this.configuration?.interfaces.find((x) => x.alternates[0].endpoints.some((e) => e.endpointNumber === ep && e.direction === 'out'));
       if (!i) throw dom('NotFoundError', 'The specified endpoint is not part of a claimed and selected alternate interface.');
       if (!i.claimed) throw dom('InvalidStateError', 'The specified endpoint is not part of a claimed and selected alternate interface.');
-      outLog.push({ ep, bytes: asBytes(data) });
+      outLog.push({ ep, bytes: asBytes(data).slice(), at: Date.now() });
+      framed?.out(asBytes(data));
       if (!started) { started = true; timer = setInterval(deliver, spec.packetMs ?? 30); }     // "talks once spoken to"
       return { status: 'ok', bytesWritten: asBytes(data).length };
     },
@@ -235,7 +297,7 @@ function makeUsbDevice(spec) {
     },
   });
   return {
-    usbDevice: d, outLog,
+    usbDevice: d, outLog, framed,
     get counts() { return { ...counts }; },
     get started() { return started; },
     /** Change the pretend control byte (byte 1 of each packet). */
@@ -243,11 +305,15 @@ function makeUsbDevice(spec) {
   };
 }
 
-/** Two pretend USB devices behind a pretend navigator.usb. opts: { claimFails, packetMs, emptyAlternate } */
+/**
+ * Three pretend USB devices behind a pretend navigator.usb: [vendor bulk, HID interface, framed knob-like box].
+ * opts: { claimFails, packetMs, emptyAlternate, pick (default chooser index), chunk, eventTicks }
+ */
 export function createMockUsb(opts = {}) {
   const devices = [
     makeUsbDevice({ vendorId: 0x1209, productId: 0x0001, productName: 'Vendor bulk device (mock)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0001', deviceClass: 0xff, configurations: [browserLike(structuredClone(VENDOR_CONFIG))], ...opts }),
     makeUsbDevice({ vendorId: 0x1209, productId: 0x0002, productName: 'Lever controller (mock, HID interface)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0002', deviceClass: 0x00, configurations: [structuredClone(HID_CONFIG)], ...opts }),
+    makeUsbDevice({ vendorId: 0x1209, productId: 0x0003, productName: 'Framed knob box (mock)', manufacturerName: 'Pretend Maker', serialNumber: 'MOCK-0003', deviceClass: 0x00, configurations: [browserLike(structuredClone(FRAMED_CONFIG))], framed: true, ...opts }),
   ];
   const usb = new EventTarget();
   const requests = [];
@@ -255,13 +321,13 @@ export function createMockUsb(opts = {}) {
   let next = null;
   usb.requestDevice = async (options = {}) => {
     requests.push(options);
-    const m = devices[next ?? 0];
+    const m = devices[next ?? opts.pick ?? 0];
     next = null;
     granted.add(m);
     return m.usbDevice;
   };
   usb.getDevices = async () => [...granted].map((m) => m.usbDevice);
-  return { usb, devices, requests, pickNext(i) { next = i; } };
+  return { usb, devices, requests, pick: opts.pick ?? 0, pickNext(i) { next = i; } };
 }
 
 // ---------------------------------------------------------------- Gamepad
