@@ -25,11 +25,12 @@ Plain JavaScript modules, no dependencies, no build step. The library under `src
 other AvioWeave projects can reuse the descriptor decoding, the careful one-request-at-a-time device access and the
 mocks.
 
-> Status: 0.1.4. Fixed: after claiming a real WebUSB interface the endpoint lists stayed empty, because the page copied the browser's endpoint objects with `{ ...e }`, which copies nothing from them. The log also notes what the browser reports at claim time. With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
+> Status: 0.1.4. Fixed, and confirmed on a real device: after claiming a real WebUSB interface the endpoint lists stayed empty, because the page copied the browser's endpoint objects with `{ ...e }`, which copies nothing from them. The log also notes what the browser reports at claim time. With "Only list changed fields" on, the report log skips reports that change nothing, so devices that repeat their report every millisecond stay readable. Tested with the pretend devices (unit tests and a browser test of every tab).
 > **WebHID tab used on one real device** (macOS + Chrome): a USB lever box, "FlightSimStuff Controller"
 > (`04d8:e7e5`), was found, its description read, and every control mapped from the raw reports. **WebUSB
-> "Describe only" read a real vendor-specific knob box** (Knobster, `16d0:0e8a`) on macOS + Chrome (see Tested
-> hardware). WebUSB open/claim/polling and the Gamepad and Web Serial tabs are not yet tested on real hardware. See
+> on a real vendor-specific knob box** (Knobster, `16d0:0e8a`, macOS + Chrome): Describe only, open, select
+> configuration, claim and polling all work, and 0.1.4's fix made its endpoint list show up (see Tested hardware).
+> The Gamepad and Web Serial tabs are not yet tested on real hardware. See
 > [Probing your first devices](#probing-your-first-devices).
 
 ## About the name
@@ -268,9 +269,10 @@ Files: `src/hex.js` (typing and showing bytes), `hid-usages.js` (names from the 
 
 | Device | System | Status |
 | --- | --- | --- |
-| Vendor-specific knob box (Sim Innovations Knobster, `16d0:0e8a`) | macOS + Chrome, WebUSB "Describe only" | **Works.** Descriptors read; confirmed vendor specific (interface class 0xff, not HID) with bulk endpoints IN 0x83 / OUT 0x04 and 16-byte packets. Knob turns not read: the device needs a start-up message first. |
+| Vendor-specific knob box (Sim Innovations Knobster, `16d0:0e8a`) | macOS + Chrome, WebUSB (0.1.4) | **Works.** Describe only: descriptors read; confirmed vendor specific (interface class 0xff, not HID) with bulk endpoints IN 0x83 / OUT 0x04 and 16-byte packets. Open, select configuration 1 and claim interface 0 succeed; the endpoint list shows endpoint 3 IN bulk 16 bytes; polling `transferIn(3, 16)` every 50 ms runs. The knob sends nothing (0 packets) while both knobs are turned and the top knob pressed, with nothing sent to it: consistent with it waiting for a start-up message. |
 | USB lever box, "FlightSimStuff Controller" (`04d8:e7e5`) | macOS + Chrome, WebHID tab | **Works.** Found in the WebHID chooser; its description read as buttons plus five 16-bit axes (0..1023); its raw reports, about one per millisecond, were used to map every control. |
-| WebUSB open, claim and polling; Gamepad and Web Serial tabs | any | **Not yet tested on real hardware.** |
+| WebUSB open, select configuration, claim and polling | macOS + Chrome | **Works** on a real vendor-specific device (the knob box above). Sending (transferOut, control transfers) not tried on real hardware. |
+| Gamepad and Web Serial tabs | any | **Not yet tested on real hardware.** |
 | Pretend devices (`?mock=1`) | Chromium (Playwright), Node | Unit tests and browser test pass |
 
 ## White room and sources
