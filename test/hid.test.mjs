@@ -11,7 +11,7 @@ import {
 test('package.json version matches VERSION', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
   assert.equal(pkg.version, VERSION);
-  assert.equal(pkg.name, '@lewismoten/avioweave-usb-tester');
+  assert.equal(pkg.name, '@avioweave/usb-tester');
 });
 
 test('parseHex accepts the usual ways of typing bytes and rejects junk', () => {

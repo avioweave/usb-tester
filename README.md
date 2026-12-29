@@ -6,9 +6,9 @@ AvioWeave USB Tester. Part of the AvioWeave family of browser-based flight simul
 collection of open-source libraries that connects physical flight simulator hardware to web browsers, enabling
 cross-platform cockpit integration without manufacturer-specific desktop software.
 
-**See the family together:** [AvioWeave Sim](https://github.com/lewismoten/avioweave-sim) is a browser sim where you drive and fly a real county (Warren County, Virginia). Live demo: https://lewismoten.github.io/avioweave-sim/
+**See the family together:** [AvioWeave Sim](https://github.com/avioweave/sim) is a browser sim where you drive and fly a real county (Warren County, Virginia). Live demo: https://avioweave.github.io/sim/ All AvioWeave libraries: https://github.com/avioweave and https://avioweave.github.io/
 
-**Live demo: <https://lewismoten.github.io/avioweave-usb-tester/>** (open it in Chrome or Edge on a computer; add
+**Live demo: <https://avioweave.github.io/usb-tester/>** (open it in Chrome or Edge on a computer; add
 `?mock=1` to try it with pretend devices).
 
 This is the workbench the rest of the family is built on. Plug in any USB device, open one web page, and find out
@@ -242,15 +242,15 @@ python3 -m http.server 8000     # then open http://localhost:8000/   (or http://
 
 ## Install
 
-The package name is **`@lewismoten/avioweave-usb-tester`**. It is plain ES modules with no build step, so you can
+The package name is **`@avioweave/usb-tester`**. It is plain ES modules with no build step, so you can
 also copy the `src/` folder into your project, or install straight from GitHub (it is not on the npm registry):
 
 ```sh
-npm install github:lewismoten/avioweave-usb-tester
+npm install github:avioweave/usb-tester
 ```
 
 ```js
-import { HidTester, UsbTester, describeHidDevice, SessionLog } from '@lewismoten/avioweave-usb-tester';
+import { HidTester, UsbTester, describeHidDevice, SessionLog } from '@avioweave/usb-tester';
 
 const log = new SessionLog();
 const hid = new HidTester({ hid: navigator.hid, log });

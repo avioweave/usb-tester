@@ -1,5 +1,5 @@
 {
-  "name": "@lewismoten/avioweave-usb-tester",
+  "name": "@avioweave/usb-tester",
   "version": "0.1.7",
   "description": "AvioWeave USB Tester. Part of the AvioWeave family of browser-based flight simulator peripherals.",
   "type": "module",
@@ -29,10 +29,13 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lewismoten/avioweave-usb-tester.git"
+    "url": "git+https://github.com/avioweave/usb-tester.git"
   },
-  "homepage": "https://lewismoten.github.io/avioweave-usb-tester/",
+  "homepage": "https://avioweave.github.io/usb-tester/",
   "bugs": {
-    "url": "https://github.com/lewismoten/avioweave-usb-tester/issues"
+    "url": "https://github.com/avioweave/usb-tester/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
